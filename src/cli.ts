@@ -4,6 +4,7 @@ import path from "node:path"
 import { createJiti } from "jiti"
 import type { CodegenConfig } from "./config.js"
 import { run } from "./generate.js"
+import { watchSource } from "./watch.js"
 
 const CONFIG_FILES = [
   "api-dumper.config.ts",
@@ -13,15 +14,17 @@ const CONFIG_FILES = [
   "api-dumper.config.json",
 ]
 
-const HELP = `Usage: api-dumper [--config <file>] [--check]
+const HELP = `Usage: api-dumper [--config <file>] [--check | --watch]
 
   -c, --config  Configuration file (default: ${CONFIG_FILES[0]} and variants)
       --check   Write nothing; fail if the generated files are out of date
+  -w, --watch   Regenerate whenever the local source file changes
   -h, --help    Show this help`
 
 async function main(argv: string[]): Promise<number> {
   let configArg: string | undefined
   let check = false
+  let watch = false
 
   for (let index = 0; index < argv.length; index++) {
     const arg = argv[index]
@@ -32,6 +35,8 @@ async function main(argv: string[]): Promise<number> {
       return 0
     } else if ("--check" === arg) {
       check = true
+    } else if ("-w" === arg || "--watch" === arg) {
+      watch = true
     } else if ("-c" === arg || "--config" === arg) {
       configArg = argv[++index]
     } else if (arg.startsWith("--config=")) {
@@ -53,11 +58,22 @@ async function main(argv: string[]): Promise<number> {
     return 2
   }
 
+  if (watch && check) {
+    console.error("--watch and --check cannot be combined.")
+
+    return 2
+  }
+
   const jiti = createJiti(import.meta.url)
   const config = await jiti.import<CodegenConfig>(configPath, { default: true })
   const cwd = path.dirname(configPath)
-  const { changed, removed } = await run(config, { cwd, check })
   const relative = (file: string) => path.relative(process.cwd(), file)
+
+  if (watch) {
+    return watchMode(config, cwd, relative)
+  }
+
+  const { changed, removed } = await run(config, { cwd, check })
 
   if (check) {
     if (0 === changed.length + removed.length) {
@@ -78,6 +94,38 @@ async function main(argv: string[]): Promise<number> {
   console.info(0 === changed.length + removed.length ? "Nothing to change." : "Done.")
 
   return 0
+}
+
+async function watchMode(
+  config: CodegenConfig,
+  cwd: string,
+  relative: (file: string) => string,
+): Promise<number> {
+  const regenerate = async (): Promise<void> => {
+    try {
+      const { changed, removed } = await run(config, { cwd })
+
+      changed.forEach((file) => console.info(`✔ ${relative(file)}`))
+      removed.forEach((file) => console.info(`✘ removed: ${relative(file)}`))
+      console.info(0 === changed.length + removed.length ? "Nothing to change." : "Done.")
+    } catch (error) {
+      // A half-written export must not stop the watcher: wait for the next change.
+      console.error(`✘ ${error instanceof Error ? error.message : String(error)}`)
+    }
+  }
+
+  // Fail early on a URL source, before generating anything.
+  const watcher = watchSource(config, { cwd, onChange: regenerate })
+
+  await regenerate()
+  console.info(`Watching ${config.source}… (Ctrl+C to stop)`)
+
+  return new Promise<number>((resolve) => {
+    process.once("SIGINT", () => {
+      watcher.close()
+      resolve(0)
+    })
+  })
 }
 
 main(process.argv.slice(2)).then(
