@@ -1,7 +1,7 @@
 import fs from "node:fs"
 import path from "node:path"
 import type { CodegenConfig } from "./config.js"
-import { isUrl } from "./core/load.js"
+import { isUrl, sourceLocation } from "./core/load.js"
 
 export interface WatchOptions {
   /** Directory `source` resolves against. */
@@ -25,11 +25,13 @@ export interface Watcher {
  * exporters often replace the file instead of rewriting it.
  */
 export function watchSource(config: CodegenConfig, options: WatchOptions): Watcher {
-  if (isUrl(config.source)) {
-    throw new Error(`--watch only works with a local source file, but the source is a URL: ${config.source}`)
+  const location = sourceLocation(config.source)
+
+  if ("string" !== typeof config.source || isUrl(location)) {
+    throw new Error(`--watch only works with a local source file, but the source is a URL: ${location}`)
   }
 
-  const file = path.resolve(options.cwd, config.source)
+  const file = path.resolve(options.cwd, location)
   const delay = options.debounce ?? 200
   let timer: NodeJS.Timeout | undefined
   let running = false

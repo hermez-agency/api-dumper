@@ -13,6 +13,14 @@ describe("watchSource", () => {
     ).toThrow(/local source file/)
   })
 
+  it("refuses a URL source with headers, without printing them", () => {
+    const source = { url: "https://api.example.com/openapi.json", headers: { authorization: "Bearer secret-token" } }
+
+    expect(() => watchSource({ source, outDir: "out" }, { cwd: ".", onChange: () => {} })).toThrow(
+      /^--watch only works with a local source file, but the source is a URL: https:\/\/api\.example\.com\/openapi\.json$/,
+    )
+  })
+
   it("groups close changes into one call and ignores other files", async () => {
     const dir = await tempDir()
     const source = path.join(dir, "openapi.json")
