@@ -73,7 +73,9 @@ async function main(argv: string[]): Promise<number> {
     return watchMode(config, cwd, relative)
   }
 
-  const { changed, removed } = await run(config, { cwd, check })
+  const { changed, removed, unmanaged } = await run(config, { cwd, check })
+
+  unmanaged.forEach((file) => console.warn(`⚠ kept, no api-dumper marker, never removed: ${relative(file)}`))
 
   if (check) {
     if (0 === changed.length + removed.length) {
@@ -103,8 +105,9 @@ async function watchMode(
 ): Promise<number> {
   const regenerate = async (): Promise<void> => {
     try {
-      const { changed, removed } = await run(config, { cwd })
+      const { changed, removed, unmanaged } = await run(config, { cwd })
 
+      unmanaged.forEach((file) => console.warn(`⚠ kept, no api-dumper marker, never removed: ${relative(file)}`))
       changed.forEach((file) => console.info(`✔ ${relative(file)}`))
       removed.forEach((file) => console.info(`✘ removed: ${relative(file)}`))
       console.info(0 === changed.length + removed.length ? "Nothing to change." : "Done.")
