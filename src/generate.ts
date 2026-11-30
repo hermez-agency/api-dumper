@@ -3,6 +3,7 @@ import path from "node:path"
 import type { CodegenConfig, Preset, ResolvedConfig } from "./config.js"
 import { collectEnums, GENERATED_MARKER, renderEnum } from "./core/enums.js"
 import { loadDocument } from "./core/load.js"
+import { sortKeys } from "./core/sort.js"
 import { findDanglingRefs, stripContentTypes, stripPaths } from "./core/strip.js"
 import { generateTypes } from "./core/types.js"
 import { apiPlatformPreset } from "./presets/apiPlatform.js"
@@ -74,7 +75,7 @@ export async function generate(config: CodegenConfig, cwd = process.cwd()): Prom
   const schemaFile = config.schemaFile ?? "openapi.json"
 
   if (false !== schemaFile) {
-    files.push({ path: path.join(outDir, schemaFile), contents: JSON.stringify(document, null, 2) + "\n" })
+    files.push({ path: path.join(outDir, schemaFile), contents: JSON.stringify(sortKeys(document), null, 2) + "\n" })
   }
 
   if (false !== config.types) {
