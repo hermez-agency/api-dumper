@@ -78,13 +78,21 @@ export function buildEnum(name: string, schema: Schema, origin: string): EnumDef
     keys.push("string" === typeof declared && "" !== declared ? declared : keyFromValue(value as EnumValue))
   })
 
-  const duplicate = keys.find((key, index) => keys.indexOf(key) !== index)
+  const typeName = toTypeName(name)
+  const seen = new Map<string, EnumValue>()
 
-  if (duplicate) {
-    throw new Error(`${origin}: key "${duplicate}" appears twice. Declare x-enum-varnames.`)
-  }
+  keys.forEach((key, index) => {
+    if (seen.has(key)) {
+      throw new Error(
+        `${origin}: enum "${typeName}" has two values with the same key "${key}": ` +
+          `${JSON.stringify(seen.get(key))} and ${JSON.stringify(values[index])}. Declare x-enum-varnames.`,
+      )
+    }
 
-  const enumDefinition: EnumDefinition = { name: toTypeName(name), values, keys, origin }
+    seen.set(key, values[index])
+  })
+
+  const enumDefinition: EnumDefinition = { name: typeName, values, keys, origin }
   const iris = schema["x-enum-iris"]
 
   if (iris && "object" === typeof iris) {
