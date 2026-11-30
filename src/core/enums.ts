@@ -89,7 +89,11 @@ export function buildEnum(name: string, schema: Schema, origin: string): EnumDef
 
   if (iris && "object" === typeof iris) {
     enumDefinition.iris = Object.fromEntries(
-      values.flatMap((value, index) => (String(value) in iris ? [[keys[index], iris[String(value)]]] : [])),
+      values.flatMap((value, index) => {
+        const iri = Object.hasOwn(iris, String(value)) ? iris[String(value)] : undefined
+
+        return "string" === typeof iri ? [[keys[index], iri]] : []
+      }),
     )
   }
 
@@ -145,20 +149,31 @@ export function mergeEnums(enums: EnumDefinition[]): EnumDefinition[] {
   return [...byName.values()].sort((a, b) => a.name.localeCompare(b.name))
 }
 
+/**
+ * Everything taken from the schema — values, keys, IRIs — may come from a
+ * remote document: it only reaches the output as a JSON literal or a quoted
+ * key, never as raw source.
+ */
 export function renderEnum(enumDefinition: EnumDefinition, options: { asConst?: boolean } = {}): string {
-  const { name, values, keys, iris } = enumDefinition
+  const { name, values, keys, iris = {}, origin } = enumDefinition
   const asConst = false === options.asConst ? "" : " as const"
-  const entries = (map: (key: string, index: number) => unknown) =>
-    keys.map((key, index) => `  ${propertyKey(key)}: ${JSON.stringify(map(key, index))},`).join("\n")
+
+  if (!IDENTIFIER.test(name)) {
+    throw new Error(`${origin}: "${name}" is not a valid TypeScript name.`)
+  }
+
+  const literals = values.map((value) => literal(value, origin))
+  const entries = keys.map((key, index) => `  ${propertyKey(key)}: ${literals[index]},`).join("\n")
 
   const blocks = [
     `// ${GENERATED_MARKER} — do not edit.`,
-    `export const ${name} = ${JSON.stringify(values)}${asConst}`,
-    `export const ${name}Enum = {\n${entries((_, index) => values[index])}\n}${asConst}`,
+    `export const ${name} = [${literals.join(",")}]${asConst}`,
+    `export const ${name}Enum = {\n${entries}\n}${asConst}`,
   ]
 
-  if (iris && Object.keys(iris).length > 0) {
-    const withIri = keys.filter((key) => key in iris)
+  const withIri = keys.filter((key) => Object.hasOwn(iris, key) && "string" === typeof iris[key])
+
+  if (withIri.length > 0) {
     blocks.push(
       `export const ${name}ApiEnum = {\n${withIri
         .map((key) => `  ${propertyKey(key)}: ${JSON.stringify(iris[key])},`)
@@ -171,6 +186,25 @@ export function renderEnum(enumDefinition: EnumDefinition, options: { asConst?: 
   return blocks.join("\n\n") + "\n"
 }
 
+const IDENTIFIER = /^[A-Za-z_$][A-Za-z0-9_$]*$/
+
+/** A string, a finite number or a boolean, as a JSON literal; anything else is refused. */
+function literal(value: unknown, origin: string): string {
+  const valid =
+    "string" === typeof value || "boolean" === typeof value || ("number" === typeof value && Number.isFinite(value))
+
+  if (!valid) {
+    throw new Error(`${origin}: enum value ${String(value)} is neither a string, a finite number nor a boolean.`)
+  }
+
+  return JSON.stringify(value)
+}
+
+/** `__proto__` written as a plain key would set the prototype instead of a property. */
 function propertyKey(key: string): string {
-  return /^[A-Za-z_$][A-Za-z0-9_$]*$/.test(key) ? key : JSON.stringify(key)
+  if ("__proto__" === key) {
+    return '["__proto__"]'
+  }
+
+  return IDENTIFIER.test(key) ? key : JSON.stringify(key)
 }
