@@ -1,6 +1,6 @@
 import type { EnumDefinition, OpenApiDocument, Preset, PresetContext } from "../config.js"
 import { mergeEnums, toTypeName } from "../core/enums.js"
-import { isUrl } from "../core/load.js"
+import { isUrl, sourceLocation } from "../core/load.js"
 
 /** Format suffix of the schemas API Platform derives for each content type (Animal.csv, Animal.csv-read, Animal.csv_noid). */
 const FORMAT_BY_CONTENT_TYPE: Record<string, string> = {
@@ -69,7 +69,8 @@ interface HydraMember {
 
 async function fetchEnumCollection(path: string, { config }: PresetContext): Promise<EnumDefinition> {
   const { host, headers } = config.apiPlatform!.collections!
-  const base = host ?? (isUrl(config.source) ? new URL(config.source).origin : undefined)
+  const location = sourceLocation(config.source)
+  const base = host ?? (isUrl(location) ? new URL(location).origin : undefined)
 
   if (!base) {
     throw new Error("apiPlatform.collections.host is required when source is not a URL.")

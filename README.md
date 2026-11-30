@@ -143,9 +143,18 @@ On top of the core, the preset:
 
 ## Configuration
 
+A private document usually needs a token. Pass it as a header and read it from the environment, so it stays out of your versioned config: `${NAME}` in a header value is replaced by the environment variable `NAME`. A missing variable stops the run with an error naming the variable, never its value; headers are neither logged nor written to `openapi.json`.
+
+```ts
+export default defineConfig({
+  source: { url: "https://api.example.com/openapi.json", headers: { authorization: "Bearer ${API_TOKEN}" } },
+  outDir: "src/api",
+})
+```
+
 | Option                     | Default          | Description                                                       |
 |----------------------------|------------------|-------------------------------------------------------------------|
-| `source`                   | —                | URL or path of the OpenAPI 3.x document (JSON or YAML)            |
+| `source`                   | —                | URL or path of the OpenAPI 3.x document (JSON or YAML), or `{ url, headers }` for a protected URL |
 | `outDir`                   | —                | Output directory                                                  |
 | `preset`                   | `"openapi"`      | `"openapi"`, `"api-platform"`, or a custom `Preset` object        |
 | `strip.contentTypes`       | `[]`             | Content types removed everywhere (`content` left empty goes too)  |
