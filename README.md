@@ -43,8 +43,15 @@ Then run it:
 ```bash
 npx api-dumper              # writes what changed, removes vanished enums
 npx api-dumper --check      # writes nothing, exits 1 if the files are out of date
+npx api-dumper --watch      # regenerates whenever the local source file changes
 npx api-dumper -c other.config.ts
 ```
+
+`--watch` (`-w`) is for local development: it generates once, then again each time the
+`source` file is modified. Changes that follow each other within 200 ms (an exporter
+writing in several passes) trigger a single regeneration, and a failing run is reported
+without stopping the watcher. It needs a local `source`: with a URL it exits with an
+error. The config itself is not reloaded; restart the command after editing it.
 
 `--check` is meant for CI: regenerate from the committed schema and fail when someone
 forgot to commit the result.
