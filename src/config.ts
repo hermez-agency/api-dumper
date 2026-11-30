@@ -46,9 +46,19 @@ export interface ApiPlatformOptions {
   }
 }
 
+/** A protected OpenAPI document, fetched over HTTP with extra request headers. */
+export interface UrlSource {
+  url: string
+  /**
+   * Request headers. A value may reference environment variables with
+   * `${NAME}` (`"Bearer ${API_TOKEN}"`), so a token stays out of a versioned config.
+   */
+  headers?: Record<string, string>
+}
+
 export interface CodegenConfig {
-  /** URL or path of the OpenAPI 3.x document, JSON or YAML. */
-  source: string
+  /** URL or path of the OpenAPI 3.x document, JSON or YAML — or `{ url, headers }` for a protected URL. */
+  source: string | UrlSource
   /** Output directory. */
   outDir: string
   /** `"openapi"` (default), `"api-platform"`, or a custom preset. */
