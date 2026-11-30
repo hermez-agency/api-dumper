@@ -104,7 +104,7 @@ async function fetchEnumCollection(path: string, { config }: PresetContext): Pro
     name: toTypeName(name),
     values,
     keys,
-    iris: Object.fromEntries(members.flatMap((member, index) => (member["@id"] ? [[keys[index], member["@id"]]] : []))),
+    iris: Object.fromEntries(members.flatMap((member, index) => ("string" === typeof member["@id"] ? [[keys[index], member["@id"]]] : []))),
     origin: url,
   }
 }
